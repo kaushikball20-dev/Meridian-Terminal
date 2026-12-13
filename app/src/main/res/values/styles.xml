@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.MeridianTerminal" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/terminal_bg</item>
+        <item name="android:statusBarColor">@color/terminal_bg</item>
+        <item name="android:navigationBarColor">@color/terminal_bg</item>
+    </style>
+
+    <color name="terminal_bg">#0B111A</color>
+    <color name="launcher_bg">#0F172A</color>
+</resources>

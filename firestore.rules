@@ -1,0 +1,237 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable hardened primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSymbol(sym) {
+      return sym is string && sym.size() >= 1 && sym.size() <= 20 && sym.matches('^[A-Z0-9.\\-^=:]+$');
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    // Entity validation blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'chartTheme', 'defaultTimeframe', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'chartTheme', 'defaultTimeframe', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && data.chartTheme in ['dark', 'light']
+        && data.defaultTimeframe in ['45m', '1d']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHolding(data, userId) {
+      return data.keys().hasAll(['ownerId', 'symbol', 'shares', 'avgCost', 'purchasedAt', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'symbol', 'shares', 'avgCost', 'purchasedAt', 'notes', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidSymbol(data.symbol)
+        && data.shares is number
+        && data.shares > 0
+        && data.shares <= 1000000000
+        && data.avgCost is number
+        && data.avgCost > 0
+        && data.avgCost <= 10000000
+        && data.purchasedAt is string
+        && data.purchasedAt.size() >= 4
+        && data.purchasedAt.size() <= 32
+        && data.notes is string
+        && data.notes.size() <= 240
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWatchlistItem(data, userId) {
+      return data.keys().hasAll(['ownerId', 'symbol', 'addedAt'])
+        && data.keys().hasOnly(['ownerId', 'symbol', 'addedAt'])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidSymbol(data.symbol)
+        && data.addedAt is timestamp;
+    }
+
+    function isValidAlertRule(data, userId) {
+      return data.keys().hasAll(['ownerId', 'symbol', 'timeframe', 'condition', 'threshold', 'isActive', 'triggerCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'symbol', 'timeframe', 'condition', 'threshold', 'isActive', 'triggerCount', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidSymbol(data.symbol)
+        && data.timeframe in ['45m', '1d']
+        && data.condition in [
+          'PRICE_ABOVE',
+          'PRICE_BELOW',
+          'BREAKOUT',
+          'BREAKDOWN',
+          'SUPERTREND_BULL',
+          'SUPERTREND_BEAR',
+          'MACD_BULL_CROSS',
+          'MACD_BEAR_CROSS',
+          'VOLUME_SPIKE'
+        ]
+        && data.threshold is number
+        && data.threshold >= 0
+        && data.threshold <= 10000000
+        && data.isActive is bool
+        && data.triggerCount is int
+        && data.triggerCount >= 0
+        && data.triggerCount <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAlertEvent(data, userId) {
+      return data.keys().hasAll(['ownerId', 'alertId', 'symbol', 'timeframe', 'condition', 'price', 'message', 'acknowledged', 'triggeredAt'])
+        && data.keys().hasOnly(['ownerId', 'alertId', 'symbol', 'timeframe', 'condition', 'price', 'message', 'acknowledged', 'triggeredAt'])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.alertId)
+        && isValidSymbol(data.symbol)
+        && data.timeframe in ['45m', '1d']
+        && data.condition is string
+        && data.condition.size() >= 1
+        && data.condition.size() <= 40
+        && data.price is number
+        && data.price >= 0
+        && data.price <= 10000000
+        && data.message is string
+        && data.message.size() >= 1
+        && data.message.size() <= 240
+        && data.acknowledged is bool
+        && data.triggeredAt is timestamp;
+    }
+
+    // User profile & preferences
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'chartTheme', 'defaultTimeframe', 'updatedAt']);
+      allow delete: if false;
+
+      // Portfolio holdings
+      match /holdings/{holdingId} {
+        allow get: if isValidId(userId) && isValidId(holdingId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(holdingId)
+          && isOwner(userId)
+          && isValidHolding(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(holdingId)
+          && isOwner(userId)
+          && isValidHolding(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['symbol', 'shares', 'avgCost', 'purchasedAt', 'notes', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(holdingId) && isOwner(userId);
+      }
+
+      // Watchlist items
+      match /watchlist/{symbolId} {
+        allow get: if isValidId(userId) && isValidId(symbolId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(symbolId)
+          && isOwner(userId)
+          && isValidWatchlistItem(incoming(), userId)
+          && incoming().addedAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(symbolId) && isOwner(userId);
+      }
+
+      // Real-time alert rules
+      match /alerts/{alertId} {
+        allow get: if isValidId(userId) && isValidId(alertId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(alertId)
+          && isOwner(userId)
+          && isValidAlertRule(incoming(), userId)
+          && incoming().triggerCount == 0
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(alertId)
+          && isOwner(userId)
+          && isValidAlertRule(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['isActive', 'threshold', 'timeframe', 'condition', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['triggerCount', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(alertId) && isOwner(userId);
+      }
+
+      // Triggered alert history
+      match /alertEvents/{eventId} {
+        allow get: if isValidId(userId) && isValidId(eventId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(eventId)
+          && isOwner(userId)
+          && isValidAlertEvent(incoming(), userId)
+          && incoming().triggeredAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(eventId)
+          && isOwner(userId)
+          && isValidAlertEvent(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().alertId == existing().alertId
+          && incoming().triggeredAt == existing().triggeredAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['acknowledged']);
+        allow delete: if isValidId(userId) && isValidId(eventId) && isOwner(userId);
+      }
+    }
+  }
+}

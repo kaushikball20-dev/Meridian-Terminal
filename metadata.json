@@ -1,0 +1,6 @@
+{
+  "name": "Meridian Terminal",
+  "description": "Real-time stock market tracking, 45-minute and daily technical charts with SuperTrend, MACD, and volume indicators, breakout and breakdown signals, portfolio analytics, and CSV export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

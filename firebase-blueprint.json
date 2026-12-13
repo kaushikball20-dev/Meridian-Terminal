@@ -1,0 +1,244 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Authenticated user preferences and display metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "chartTheme": {
+          "type": "string",
+          "enum": ["dark", "light"],
+          "description": "Preferred UI color theme"
+        },
+        "defaultTimeframe": {
+          "type": "string",
+          "enum": ["45m", "1d"],
+          "description": "Default chart timeframe"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update"
+        }
+      },
+      "required": ["uid", "displayName", "chartTheme", "defaultTimeframe", "createdAt", "updatedAt"]
+    },
+    "PortfolioHolding": {
+      "title": "Portfolio Holding",
+      "description": "A stock position tracked in the user's portfolio.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9.\\-^=:]+$"
+        },
+        "shares": {
+          "type": "number",
+          "description": "Number of shares held"
+        },
+        "avgCost": {
+          "type": "number",
+          "description": "Average cost basis per share"
+        },
+        "purchasedAt": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "description": "ISO date of position entry"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Optional trade thesis or note"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "symbol", "shares", "avgCost", "purchasedAt", "notes", "createdAt", "updatedAt"]
+    },
+    "WatchlistItem": {
+      "title": "Watchlist Item",
+      "description": "A stock ticker tracked in the user's watchlist.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9.\\-^=:]+$"
+        },
+        "addedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "symbol", "addedAt"]
+    },
+    "AlertRule": {
+      "title": "Alert Rule",
+      "description": "A configurable real-time price or technical indicator alert rule.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9.\\-^=:]+$"
+        },
+        "timeframe": {
+          "type": "string",
+          "enum": ["45m", "1d"]
+        },
+        "condition": {
+          "type": "string",
+          "enum": [
+            "PRICE_ABOVE",
+            "PRICE_BELOW",
+            "BREAKOUT",
+            "BREAKDOWN",
+            "SUPERTREND_BULL",
+            "SUPERTREND_BEAR",
+            "MACD_BULL_CROSS",
+            "MACD_BEAR_CROSS",
+            "VOLUME_SPIKE"
+          ]
+        },
+        "threshold": {
+          "type": "number",
+          "description": "Target price or volume multiplier threshold"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "triggerCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "symbol", "timeframe", "condition", "threshold", "isActive", "triggerCount", "createdAt", "updatedAt"]
+    },
+    "AlertEvent": {
+      "title": "Alert Event",
+      "description": "A triggered real-time alert notification record.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "alertId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9.\\-^=:]+$"
+        },
+        "timeframe": {
+          "type": "string",
+          "enum": ["45m", "1d"]
+        },
+        "condition": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "price": {
+          "type": "number"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "acknowledged": {
+          "type": "boolean"
+        },
+        "triggeredAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "alertId", "symbol", "timeframe", "condition", "price", "message", "acknowledged", "triggeredAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User workspace preferences keyed by UID."
+    },
+    "/users/{userId}/holdings/{holdingId}": {
+      "schema": { "$ref": "#/entities/PortfolioHolding" },
+      "description": "User stock portfolio positions."
+    },
+    "/users/{userId}/watchlist/{symbolId}": {
+      "schema": { "$ref": "#/entities/WatchlistItem" },
+      "description": "User tracked stock tickers."
+    },
+    "/users/{userId}/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/AlertRule" },
+      "description": "User-defined real-time technical and price alert rules."
+    },
+    "/users/{userId}/alertEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/AlertEvent" },
+      "description": "History of triggered alerts for the user."
+    }
+  }
+}
